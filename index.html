@@ -13,11 +13,11 @@
     }
 
     body {
-      background: #0c0704;
+      background: #0b0603;
       background-image:
-        radial-gradient(circle at 20% 0%, rgba(110, 72, 42, 0.35) 0%, transparent 45%),
-        radial-gradient(circle at 75% 20%, rgba(90, 52, 28, 0.25) 0%, transparent 50%),
-        linear-gradient(125deg, #1a0f08 0%, #090503 55%, #120a05 100%);
+        radial-gradient(circle at 20% 0%, rgba(120, 78, 45, 0.35) 0%, transparent 48%),
+        radial-gradient(circle at 80% 20%, rgba(95, 55, 30, 0.25) 0%, transparent 50%),
+        linear-gradient(130deg, #1a0f08 0%, #090503 55%, #120a05 100%);
       color: #fff;
       font-family: 'Cairo', sans-serif;
       min-height: 100vh;
@@ -42,8 +42,8 @@
       position: relative;
       z-index: 2;
       padding: 16px 26px;
-      background: rgba(20, 12, 8, 0.65);
-      border: 1px solid rgba(217, 178, 130, 0.28);
+      background: rgba(20, 12, 8, 0.68);
+      border: 1px solid rgba(217, 178, 130, 0.32);
       border-radius: 18px;
       backdrop-filter: blur(8px);
       max-width: 90%;
@@ -59,7 +59,7 @@
     }
 
     .name {
-      font-size: 1.85rem;
+      font-size: 1.9rem;
       font-weight: 800;
       background: linear-gradient(90deg, #f3a6b1, #ffd6d6, #d9b282);
       -webkit-background-clip: text;
@@ -123,7 +123,7 @@
       كل عام وأنت بخير، وأتمنى لك سنة مليانة<br>
       صحة، توفيق، وأيام حلوة تشبهك 🌷
     </div>
-    <div class="year-badge">2027 ✨</div>
+    <div class="year-badge">✨ 2027 ✨</div>
   </div>
 
   <button class="replay-btn" onclick="startBuild()">إعادة البناء</button>
@@ -133,248 +133,78 @@
     const params = new URLSearchParams(window.location.search);
     const customName = params.get('name');
     if (customName && customName.trim() !== '') {
-      document.getElementById('recipientName').textContent = decodeURIComponent(customName);
-      document.title = `هدية لـ ${decodeURIComponent(customName)} | 2027`;
+      const cleanName = decodeURIComponent(customName);
+      document.getElementById('recipientName').textContent = cleanName;
+      document.title = `هدية لـ ${cleanName} | 2027`;
     }
 
     const canvas = document.getElementById('canvas');
     const ctx = canvas.getContext('2d');
 
-    let W, H, pixelSize, blocks = [], floaters = [], progress = 0;
+    const img = new Image();
+    img.src = 'bouquet.jpg'; // نفس الصورة اللي رفعتها بجانب index.html
+
+    let W, H, blocks = [], floaters = [], progress = 0, pSize = 4;
 
     function resize() {
       W = canvas.width = window.innerWidth;
       H = canvas.height = window.innerHeight;
-      buildBouquet();
+      if (img.complete && img.naturalWidth > 0) {
+        buildFromImage();
+      }
     }
     window.addEventListener('resize', resize);
 
-    // رسم الباقة على Canvas مخفي لتحويلها لبكسلات/ماسات مطابقة للصورة
-    function buildBouquet() {
+    function buildFromImage() {
+      const availW = W * 0.88;
+      const availH = H * 0.62;
+
+      // دقة البكسلات (كل ما زادت القيمة زادت التفاصيل والواقعية)
+      const gridW = Math.min(130, Math.max(85, Math.floor(availW / 3.5)));
+      const aspect = img.naturalHeight / img.naturalWidth;
+      const gridH = Math.floor(gridW * aspect);
+
+      pSize = Math.max(2, Math.floor(Math.min(availW / gridW, availH / gridH)));
+
       const off = document.createElement('canvas');
+      off.width = gridW;
+      off.height = gridH;
       const octx = off.getContext('2d');
+      octx.drawImage(img, 0, 0, gridW, gridH);
 
-      // أبعاد الشبكة (كلما كبرت زادت التفاصيل)
-      const gw = 110;
-      const gh = 128;
-      off.width = gw;
-      off.height = gh;
-
-      // دالة مساعدة لرسم وردة توليب
-      function drawTulip(cx, cy, rx, ry, rot, bright = 1) {
-        octx.save();
-        octx.translate(cx, cy);
-        octx.rotate(rot);
-
-        const g = octx.createRadialGradient(-rx * 0.2, -ry * 0.2, 1, 0, 0, Math.max(rx, ry));
-        g.addColorStop(0, `rgb(${Math.min(255, 250 * bright)}, ${Math.min(255, 195 * bright)}, ${Math.min(255, 198 * bright)})`);
-        g.addColorStop(0.38, `rgb(${Math.min(255, 218 * bright)}, ${Math.min(255, 102 * bright)}, ${Math.min(255, 114 * bright)})`);
-        g.addColorStop(0.78, `rgb(${Math.min(255, 168 * bright)}, ${Math.min(255, 58 * bright)}, ${Math.min(255, 68 * bright)})`);
-        g.addColorStop(1, `rgb(${Math.min(255, 108 * bright)}, ${Math.min(255, 32 * bright)}, ${Math.min(255, 42 * bright)})`);
-
-        octx.fillStyle = g;
-        octx.beginPath();
-        octx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
-        octx.fill();
-
-        // فتحة التوليب العلوية الداكنة
-        octx.fillStyle = 'rgba(72, 22, 26, 0.72)';
-        octx.beginPath();
-        octx.ellipse(0, -ry * 0.48, rx * 0.32, ry * 0.28, 0, 0, Math.PI * 2);
-        octx.fill();
-
-        // لمعة بتلة جانبية
-        octx.fillStyle = 'rgba(255, 222, 222, 0.32)';
-        octx.beginPath();
-        octx.ellipse(-rx * 0.35, -ry * 0.08, rx * 0.26, ry * 0.55, -0.15, 0, Math.PI * 2);
-        octx.fill();
-
-        octx.restore();
-      }
-
-      // 1) الغلاف الخلفي (ورق الكرافت)
-      octx.fillStyle = '#8b6a46';
-      octx.beginPath();
-      octx.moveTo(18, 22);
-      octx.lineTo(92, 26);
-      octx.lineTo(68, 92);
-      octx.lineTo(42, 92);
-      octx.closePath();
-      octx.fill();
-
-      // 2) السيقان والأوراق الخضراء
-      const stems = [
-        [34, 42, 50, 82], [44, 34, 52, 82], [54, 30, 55, 82],
-        [66, 36, 57, 82], [76, 44, 59, 82], [40, 48, 52, 82], [70, 50, 58, 82]
-      ];
-      for (const [x1, y1, x2, y2] of stems) {
-        octx.strokeStyle = '#3b5c1f';
-        octx.lineWidth = 4.5;
-        octx.beginPath();
-        octx.moveTo(x1, y1);
-        octx.lineTo(x2, y2);
-        octx.stroke();
-
-        octx.strokeStyle = '#628a33';
-        octx.lineWidth = 2;
-        octx.beginPath();
-        octx.moveTo(x1 + 1, y1);
-        octx.lineTo(x2 + 1, y2);
-        octx.stroke();
-      }
-
-      // أوراق خضراء بارزة
-      octx.fillStyle = '#4c7026';
-      octx.beginPath();
-      octx.ellipse(42, 58, 5, 16, -0.35, 0, Math.PI * 2);
-      octx.fill();
-      octx.beginPath();
-      octx.ellipse(69, 58, 5, 16, 0.35, 0, Math.PI * 2);
-      octx.fill();
-
-      // 3) حبات خضار/تزيين صغيرة بين الورد
-      const fillers = [[36, 22], [46, 17], [60, 16], [70, 21], [31, 31], [52, 26], [64, 29]];
-      for (const [fx, fy] of fillers) {
-        octx.fillStyle = '#9aa864';
-        octx.beginPath();
-        octx.arc(fx, fy, 1.8, 0, Math.PI * 2);
-        octx.fill();
-      }
-
-      // 4) باقة التوليب (طبقات من الخلف للأمام)
-      // صف خلفي
-      drawTulip(46, 18, 8.2, 10, -0.2, 0.9);
-      drawTulip(58, 17, 8.2, 10.5, 0.08, 0.95);
-      drawTulip(34, 24, 8.5, 10, -0.28, 0.92);
-      drawTulip(71, 25, 8.5, 10, 0.25, 0.9);
-      // صف أوسط
-      drawTulip(44, 30, 9.2, 10.8, -0.14, 1.0);
-      drawTulip(61, 31, 9, 10.6, 0.14, 0.98);
-      drawTulip(76, 36, 9, 10.6, 0.32, 0.95);
-      drawTulip(30, 38, 9, 10.5, -0.32, 0.98);
-      // صف أمامي
-      drawTulip(40, 44, 9.8, 11.2, -0.12, 1.05);
-      drawTulip(55, 45, 10.2, 11.5, 0.02, 1.08);
-      drawTulip(71, 46, 9.5, 11, 0.22, 1.0);
-
-      // 5) ورق الكرافت الأمامي (جهة اليسار)
-      const gL = octx.createLinearGradient(16, 26, 62, 92);
-      gL.addColorStop(0, '#c7a478');
-      gL.addColorStop(0.55, '#9d7a51');
-      gL.addColorStop(1, '#5d4329');
-      octx.fillStyle = gL;
-      octx.beginPath();
-      octx.moveTo(18, 28);
-      octx.lineTo(54, 78);
-      octx.lineTo(48, 86);
-      octx.lineTo(29, 55);
-      octx.closePath();
-      octx.fill();
-
-      // 6) ورق الكرافت الأمامي (جهة اليمين)
-      const gR = octx.createLinearGradient(92, 26, 50, 92);
-      gR.addColorStop(0, '#d8b78c');
-      gR.addColorStop(0.55, '#a88459');
-      gR.addColorStop(1, '#63482d');
-      octx.fillStyle = gR;
-      octx.beginPath();
-      octx.moveTo(92, 30);
-      octx.lineTo(80, 56);
-      octx.lineTo(62, 86);
-      octx.lineTo(56, 78);
-      octx.closePath();
-      octx.fill();
-
-      // قاعدة الورق السفلية
-      const gB = octx.createLinearGradient(42, 82, 68, 112);
-      gB.addColorStop(0, '#785a3a');
-      gB.addColorStop(0.5, '#b89469');
-      gB.addColorStop(1, '#5b4228');
-      octx.fillStyle = gB;
-      octx.beginPath();
-      octx.moveTo(46, 82);
-      octx.lineTo(64, 82);
-      octx.lineTo(70, 108);
-      octx.quadraticCurveTo(55, 115, 40, 108);
-      octx.closePath();
-      octx.fill();
-
-      // 7) الشريطة الوردية
-      octx.strokeStyle = '#c47b7d';
-      octx.lineWidth = 4.2;
-      octx.lineCap = 'round';
-      // ربطة يمين ويسار
-      octx.beginPath();
-      octx.moveTo(55, 84);
-      octx.bezierCurveTo(32, 74, 34, 96, 55, 86);
-      octx.stroke();
-
-      octx.beginPath();
-      octx.moveTo(55, 84);
-      octx.bezierCurveTo(78, 74, 76, 96, 55, 86);
-      octx.stroke();
-
-      // ذيول الشريطة
-      octx.strokeStyle = '#b0686b';
-      octx.lineWidth = 4.5;
-      octx.beginPath();
-      octx.moveTo(54, 86);
-      octx.quadraticCurveTo(47, 104, 46, 120);
-      octx.stroke();
-
-      octx.beginPath();
-      octx.moveTo(56, 86);
-      octx.quadraticCurveTo(66, 103, 72, 116);
-      octx.stroke();
-
-      // عقدة المنتصف
-      octx.fillStyle = '#d48d8f';
-      octx.beginPath();
-      octx.arc(55, 85, 3.8, 0, Math.PI * 2);
-      octx.fill();
-
-      // استخراج البكسلات وتحويلها لكتل/ماسات
-      const img = octx.getImageData(0, 0, gw, gh).data;
-      const availH = H * 0.64;
-      const availW = W * 0.92;
-      pixelSize = Math.max(2, Math.floor(Math.min(availW / gw, availH / gh)));
-
-      const offsetX = Math.floor((W - gw * pixelSize) / 2);
-      const offsetY = Math.floor((H * 0.72 - gh * pixelSize) / 2) + 8;
+      const data = octx.getImageData(0, 0, gridW, gridH).data;
+      const offsetX = Math.floor((W - gridW * pSize) / 2);
+      const offsetY = Math.floor((H * 0.66 - gridH * pSize) / 2);
 
       blocks = [];
-      for (let y = 0; y < gh; y++) {
-        for (let x = 0; x < gw; x++) {
-          const i = (y * gw + x) * 4;
-          const a = img[i + 3];
-          if (a < 140) continue;
+      for (let y = 0; y < gridH; y++) {
+        for (let x = 0; x < gridW; x++) {
+          const i = (y * gridW + x) * 4;
+          const r = data[i], g = data[i + 1], b = data[i + 2];
 
-          // تأثير نسيج الماس الخفيف (تباين طفيف)
-          const jitter = ((x * 13 + y * 7) % 11) - 5;
-          const r = Math.min(255, Math.max(0, img[i] + jitter));
-          const g = Math.min(255, Math.max(0, img[i + 1] + jitter));
-          const b = Math.min(255, Math.max(0, img[i + 2] + jitter));
+          // تجاهل الخلفية السوداء جداً عشان الباقة تبرز
+          if (r + g + b < 32) continue;
 
           blocks.push({
-            tx: offsetX + x * pixelSize,
-            ty: offsetY + y * pixelSize,
+            tx: offsetX + x * pSize,
+            ty: offsetY + y * pSize,
             color: `rgb(${r},${g},${b})`,
-            order: (gh - y) + Math.random() * 18 // تُبنى من الأسفل للأعلى
+            order: (gridH - y) + Math.random() * 20
           });
         }
       }
 
       blocks.sort((a, b) => a.order - b.order);
 
-      // البتلات المتناثرة في الخلفية
-      floaters = Array.from({ length: 22 }, () => ({
+      // بتلات مكسّلة تتساقط في الخلفية
+      floaters = Array.from({ length: 24 }, () => ({
         x: Math.random() * W,
         y: Math.random() * H,
-        s: pixelSize * (Math.random() * 1.4 + 1.2),
-        vy: 0.25 + Math.random() * 0.55,
+        s: pSize * (Math.random() * 1.4 + 1.1),
+        vy: 0.25 + Math.random() * 0.6,
         vx: (Math.random() - 0.5) * 0.35,
         color: Math.random() > 0.35 ? '#d98a8e' : '#f2c4c6',
-        alpha: 0.35 + Math.random() * 0.55
+        alpha: 0.35 + Math.random() * 0.5
       }));
 
       progress = 0;
@@ -387,7 +217,7 @@
     function animate() {
       ctx.clearRect(0, 0, W, H);
 
-      // رسم البتلات المكسّلة (Pixel Petals) المتساقطة
+      // رسم البتلات المتساقطة
       for (const f of floaters) {
         f.y += f.vy;
         f.x += f.vx;
@@ -399,28 +229,31 @@
         ctx.globalAlpha = f.alpha;
         ctx.fillStyle = f.color;
         ctx.fillRect(f.x, f.y, f.s, f.s * 0.85);
-        ctx.fillRect(f.x + f.s * 0.2, f.y - f.s * 0.3, f.s * 0.6, f.s * 0.35);
         ctx.restore();
       }
 
-      // زيادة عدد البكسلات المرسومة تدريجياً
-      const step = Math.max(45, Math.floor(blocks.length / 75));
-      progress = Math.min(blocks.length, progress + step);
+      // بناء الباقة بكسل بكسل
+      if (blocks.length > 0) {
+        const step = Math.max(60, Math.floor(blocks.length / 80));
+        progress = Math.min(blocks.length, progress + step);
 
-      const gap = pixelSize > 3 ? 0.6 : 0.25;
-      const drawSize = pixelSize - gap;
+        const gap = pSize > 3 ? 0.35 : 0.1;
+        const size = pSize - gap;
 
-      for (let i = 0; i < progress; i++) {
-        const b = blocks[i];
-        ctx.fillStyle = b.color;
-        ctx.fillRect(b.tx, b.ty, drawSize, drawSize);
+        for (let i = 0; i < progress; i++) {
+          const b = blocks[i];
+          ctx.fillStyle = b.color;
+          ctx.fillRect(b.tx, b.ty, size, size);
+        }
       }
 
       requestAnimationFrame(animate);
     }
 
-    resize();
-    animate();
+    img.onload = () => {
+      resize();
+      animate();
+    };
   </script>
 </body>
 </html>
