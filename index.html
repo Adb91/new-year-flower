@@ -13,11 +13,11 @@
     }
 
     body {
-      background: #0b0603;
+      background: #0a0603;
       background-image:
-        radial-gradient(circle at 20% 0%, rgba(120, 78, 45, 0.35) 0%, transparent 48%),
-        radial-gradient(circle at 80% 20%, rgba(95, 55, 30, 0.25) 0%, transparent 50%),
-        linear-gradient(130deg, #1a0f08 0%, #090503 55%, #120a05 100%);
+        radial-gradient(circle at 18% 0%, rgba(120, 78, 45, 0.38) 0%, transparent 48%),
+        radial-gradient(circle at 82% 22%, rgba(92, 52, 26, 0.25) 0%, transparent 50%),
+        linear-gradient(135deg, #190e07 0%, #070402 58%, #120a05 100%);
       color: #fff;
       font-family: 'Cairo', sans-serif;
       min-height: 100vh;
@@ -28,6 +28,7 @@
       justify-content: flex-end;
       text-align: center;
       padding-bottom: 58px;
+      user-select: none;
     }
 
     canvas {
@@ -41,25 +42,25 @@
     .card {
       position: relative;
       z-index: 2;
-      padding: 16px 26px;
-      background: rgba(20, 12, 8, 0.68);
-      border: 1px solid rgba(217, 178, 130, 0.32);
+      padding: 15px 26px;
+      background: rgba(18, 11, 7, 0.68);
+      border: 1px solid rgba(217, 178, 130, 0.3);
       border-radius: 18px;
       backdrop-filter: blur(8px);
       max-width: 90%;
       opacity: 0;
       transform: translateY(18px);
-      animation: fadeUp 1.2s ease forwards 2.2s;
+      animation: fadeUp 1.2s ease forwards 2.1s;
     }
 
     .greeting {
-      font-size: 0.95rem;
+      font-size: 0.92rem;
       color: #e8c7a3;
       margin-bottom: 2px;
     }
 
     .name {
-      font-size: 1.9rem;
+      font-size: 1.85rem;
       font-weight: 800;
       background: linear-gradient(90deg, #f3a6b1, #ffd6d6, #d9b282);
       -webkit-background-clip: text;
@@ -68,7 +69,7 @@
     }
 
     .message {
-      font-size: 0.92rem;
+      font-size: 0.9rem;
       color: #e6d5c9;
       line-height: 1.65;
     }
@@ -141,83 +142,227 @@
     const canvas = document.getElementById('canvas');
     const ctx = canvas.getContext('2d');
 
-    const img = new Image();
-    img.src = 'bouquet.jpg'; // نفس الصورة اللي رفعتها بجانب index.html
+    let W, H, voxels = [], floaters = [], progress = 0, angle = 0;
 
-    let W, H, blocks = [], floaters = [], progress = 0, pSize = 4;
+    function clamp(v, min = 0, max = 1) {
+      return Math.max(min, Math.min(max, v));
+    }
 
-    function resize() {
-      W = canvas.width = window.innerWidth;
-      H = canvas.height = window.innerHeight;
-      if (img.complete && img.naturalWidth > 0) {
-        buildFromImage();
+    function mix(a, b, t) {
+      return [
+        Math.round(a[0] + (b[0] - a[0]) * t),
+        Math.round(a[1] + (b[1] - a[1]) * t),
+        Math.round(a[2] + (b[2] - a[2]) * t)
+      ];
+    }
+
+    // توليد نقاط 3D لبكسل توليب حقيقي (بنفس فكرة الكود في الفيديو)
+    function addTulip3D(list, cx, cy, cz, scale, tiltX, tiltZ, openAmt) {
+      const DEEP = [105, 24, 38];
+      const BASE = [208, 72, 92];
+      const PALE = [252, 198, 204];
+      const STAMEN = [245, 205, 110];
+
+      const numPetals = 6;
+      for (let p = 0; p < numPetals; p++) {
+        const isOuter = p % 2 === 0;
+        const baseAz = (p / numPetals) * Math.PI * 2 + (isOuter ? 0 : 0.08);
+        const radiusMul = isOuter ? 1.06 : 0.88;
+
+        for (let s = 0; s <= 1; s += 0.06) {
+          // منحنى عرض البتلة (مشابه لـ polyval)
+          const profile = Math.sin(Math.pow(s, 0.72) * Math.PI) * (0.68 + openAmt * 0.35);
+          const height = s * 22 * scale;
+          const flare = Math.pow(s, 1.35) * (7.5 + openAmt * 4.5) * radiusMul * scale;
+
+          for (let u = -1; u <= 1; u += 0.16) {
+            const ang = baseAz + u * profile * 0.78;
+            const cup = (1 - u * u) * (1.8 + s * 1.4) * scale;
+            const r = flare + cup * (isOuter ? 1 : 0.5);
+
+            // إحداثيات محلية
+            let lx = Math.cos(ang) * r;
+            let lz = Math.sin(ang) * r;
+            let ly = -height;
+
+            // ميلان البتلة الطبيعي
+            const rx = lx * Math.cos(tiltZ) - ly * Math.sin(tiltZ);
+            const ry = lx * Math.sin(tiltZ) + ly * Math.cos(tiltZ);
+            lx = rx; ly = ry;
+
+            const ry2 = ly * Math.cos(tiltX) - lz * Math.sin(tiltX);
+            const rz2 = ly * Math.sin(tiltX) + lz * Math.cos(tiltX);
+            ly = ry2; lz = rz2;
+
+            // تلوين إجرائي: قلب داكن + عروق فاتحة + حواف مضيئة
+            const vein = Math.pow(Math.abs(Math.cos(u * 10)), 6) * 0.18;
+            const border = Math.pow(Math.abs(u), 3.2) * 0.28 + Math.pow(s, 4) * 0.25;
+            const heart = Math.pow(1 - s, 2.2) * 0.55;
+
+            let col = mix(BASE, DEEP, heart);
+            col = mix(col, PALE, clamp(border + vein));
+
+            // لمعة قطرات ندى عشوائية
+            if (!isOuter && Math.random() < 0.015 && s > 0.3 && s < 0.85) {
+              col = [255, 245, 248];
+            }
+
+            list.push({
+              x: cx + lx,
+              y: cy + ly,
+              z: cz + lz,
+              c: col,
+              size: 1.05
+            });
+          }
+        }
+      }
+
+      // الأسدية في منتصف الزهرة
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        for (let h = 0; h <= 1; h += 0.25) {
+          list.push({
+            x: cx + Math.cos(a) * 2.2 * scale,
+            y: cy - (4 + h * 7) * scale,
+            z: cz + Math.sin(a) * 2.2 * scale,
+            c: h > 0.7 ? STAMEN : [215, 195, 120],
+            size: 0.9
+          });
+        }
       }
     }
-    window.addEventListener('resize', resize);
 
-    function buildFromImage() {
-      const availW = W * 0.88;
-      const availH = H * 0.62;
+    // توليد كامل الباقة 3D
+    function generateBouquet3D() {
+      const list = [];
 
-      // دقة البكسلات (كل ما زادت القيمة زادت التفاصيل والواقعية)
-      const gridW = Math.min(130, Math.max(85, Math.floor(availW / 3.5)));
-      const aspect = img.naturalHeight / img.naturalWidth;
-      const gridH = Math.floor(gridW * aspect);
+      // 1) 11 زهرة توليب موزعة بارتفاعات وميلان مختلف
+      const tulips = [
+        [0, -48, 0, 1.05, 0.05, 0.0, 0.45],
+        [-22, -40, 8, 1.0, 0.1, -0.25, 0.35],
+        [22, -42, 6, 1.0, 0.08, 0.24, 0.4],
+        [-14, -26, 18, 1.08, 0.18, -0.15, 0.5],
+        [15, -24, 17, 1.05, 0.2, 0.18, 0.42],
+        [0, -18, 22, 1.1, 0.22, 0.02, 0.55],
+        [-32, -24, -4, 0.95, 0.05, -0.4, 0.3],
+        [33, -26, -6, 0.95, 0.06, 0.38, 0.32],
+        [-12, -52, -16, 0.92, -0.12, -0.14, 0.28],
+        [13, -50, -15, 0.92, -0.1, 0.16, 0.3],
+        [2, -34, -22, 0.98, -0.18, 0.0, 0.35]
+      ];
 
-      pSize = Math.max(2, Math.floor(Math.min(availW / gridW, availH / gridH)));
+      // السيقان الخضراء من مركز الربطة لكل وردة
+      for (const t of tulips) {
+        const [tx, ty, tz] = t;
+        for (let k = 0; k <= 1; k += 0.04) {
+          const sx = tx * k;
+          const sy = 36 + (ty - 36) * k;
+          const sz = tz * k;
+          list.push({
+            x: sx,
+            y: sy,
+            z: sz,
+            c: mix([45, 78, 28], [92, 138, 52], k),
+            size: 1.0
+          });
+        }
+        addTulip3D(list, tx, ty, tz, t[3], t[4], t[5], t[6]);
+      }
 
-      const off = document.createElement('canvas');
-      off.width = gridW;
-      off.height = gridH;
-      const octx = off.getContext('2d');
-      octx.drawImage(img, 0, 0, gridW, gridH);
+      // 2) ورق الكرافت الملفوف حول الباقة (مخروط مفتوح 3D)
+      for (let h = 0; h <= 1; h += 0.028) {
+        const y = 76 - h * 116;
+        const baseR = h < 0.34
+          ? 14 + Math.sin(h / 0.34 * Math.PI) * 5
+          : 12 + Math.pow((h - 0.34) / 0.66, 0.92) * 44;
 
-      const data = octx.getImageData(0, 0, gridW, gridH).data;
-      const offsetX = Math.floor((W - gridW * pSize) / 2);
-      const offsetY = Math.floor((H * 0.66 - gridH * pSize) / 2);
+        for (let a = 0; a < Math.PI * 2; a += 0.11) {
+          // فتحة الورق الأمامية عشان تبان السيقان
+          const isBack = Math.sin(a) < 0.32;
+          if (h > 0.65 && !isBack) continue;
 
-      blocks = [];
-      for (let y = 0; y < gridH; y++) {
-        for (let x = 0; x < gridW; x++) {
-          const i = (y * gridW + x) * 4;
-          const r = data[i], g = data[i + 1], b = data[i + 2];
+          const fold = Math.sin(a * 3) * 2.5 * h;
+          const r = baseR + fold;
+          const x = Math.cos(a) * r;
+          const z = Math.sin(a) * r;
 
-          // تجاهل الخلفية السوداء جداً عشان الباقة تبرز
-          if (r + g + b < 32) continue;
+          const shade = 0.72 + Math.cos(a - 0.8) * 0.28;
+          const c = [
+            Math.round(188 * shade),
+            Math.round(152 * shade),
+            Math.round(108 * shade)
+          ];
+          list.push({ x, y, z, c, size: 1.08 });
+        }
+      }
 
-          blocks.push({
-            tx: offsetX + x * pSize,
-            ty: offsetY + y * pSize,
-            color: `rgb(${r},${g},${b})`,
-            order: (gridH - y) + Math.random() * 20
+      // 3) الشريطة الوردية عند الخصر
+      const ribbonY = 36;
+      const RIB = [208, 128, 132];
+      const RIB_DARK = [156, 86, 92];
+      for (let a = 0; a < Math.PI * 2; a += 0.12) {
+        list.push({
+          x: Math.cos(a) * 14.5,
+          y: ribbonY,
+          z: Math.sin(a) * 14.5,
+          c: RIB,
+          size: 1.15
+        });
+      }
+      // فيونكة يمين ويسار
+      for (const dir of [-1, 1]) {
+        for (let t = 0; t <= Math.PI; t += 0.14) {
+          const lx = dir * (4 + Math.sin(t) * 18);
+          const ly = ribbonY + Math.cos(t) * 6;
+          list.push({ x: lx, y: ly, z: 14.8, c: RIB, size: 1.12 });
+        }
+        // ذيل الشريطة
+        for (let k = 0; k <= 1; k += 0.06) {
+          list.push({
+            x: dir * (3 + k * 14),
+            y: ribbonY + 3 + k * 34,
+            z: 14.2 - k * 2,
+            c: mix(RIB, RIB_DARK, k),
+            size: 1.1
           });
         }
       }
 
-      blocks.sort((a, b) => a.order - b.order);
+      // ترتيب البناء من الأسفل للأعلى
+      list.sort((a, b) => (b.y - a.y) + (Math.random() - 0.5) * 16);
+      return list;
+    }
 
-      // بتلات مكسّلة تتساقط في الخلفية
-      floaters = Array.from({ length: 24 }, () => ({
-        x: Math.random() * W,
-        y: Math.random() * H,
-        s: pSize * (Math.random() * 1.4 + 1.1),
-        vy: 0.25 + Math.random() * 0.6,
-        vx: (Math.random() - 0.5) * 0.35,
-        color: Math.random() > 0.35 ? '#d98a8e' : '#f2c4c6',
-        alpha: 0.35 + Math.random() * 0.5
-      }));
+    function resize() {
+      W = canvas.width = window.innerWidth;
+      H = canvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resize);
 
+    function startBuild() {
       progress = 0;
     }
 
-    function startBuild() {
+    function init() {
+      resize();
+      voxels = generateBouquet3D();
+      floaters = Array.from({ length: 24 }, () => ({
+        x: Math.random() * W,
+        y: Math.random() * H,
+        s: Math.random() * 5 + 4,
+        vy: 0.35 + Math.random() * 0.75,
+        vx: (Math.random() - 0.5) * 0.4,
+        color: Math.random() > 0.35 ? '#d98a8e' : '#f2c4c6',
+        alpha: 0.3 + Math.random() * 0.5
+      }));
       progress = 0;
     }
 
     function animate() {
       ctx.clearRect(0, 0, W, H);
 
-      // رسم البتلات المتساقطة
+      // البتلات المكسلة المتساقطة
       for (const f of floaters) {
         f.y += f.vy;
         f.x += f.vx;
@@ -232,28 +377,48 @@
         ctx.restore();
       }
 
-      // بناء الباقة بكسل بكسل
-      if (blocks.length > 0) {
-        const step = Math.max(60, Math.floor(blocks.length / 80));
-        progress = Math.min(blocks.length, progress + step);
+      // بناء تدريجي
+      const step = Math.max(45, Math.floor(voxels.length / 80));
+      progress = Math.min(voxels.length, progress + step);
 
-        const gap = pSize > 3 ? 0.35 : 0.1;
-        const size = pSize - gap;
+      // دوران خفيف ثلاثي الأبعاد
+      angle += 0.008;
+      const cosA = Math.cos(angle);
+      const sinA = Math.sin(angle);
 
-        for (let i = 0; i < progress; i++) {
-          const b = blocks[i];
-          ctx.fillStyle = b.color;
-          ctx.fillRect(b.tx, b.ty, size, size);
-        }
+      const scale = Math.min(W, H) * 0.0046;
+      const cx = W / 2;
+      const cy = H * 0.41;
+
+      // تحويل نقاط 3D وإسقاطها مع ترتيب العمق (Painter's Algorithm)
+      const projected = [];
+      for (let i = 0; i < progress; i++) {
+        const v = voxels[i];
+        const rx = v.x * cosA - v.z * sinA;
+        const rz = v.x * sinA + v.z * cosA;
+        const persp = 260 / (260 - rz);
+
+        projected.push({
+          sx: cx + rx * scale * persp,
+          sy: cy + v.y * scale * persp,
+          z: rz,
+          s: Math.max(2, scale * 1.45 * v.size * persp),
+          c: v.c
+        });
+      }
+
+      projected.sort((a, b) => a.z - b.z);
+
+      for (const p of projected) {
+        ctx.fillStyle = `rgb(${p.c[0]},${p.c[1]},${p.c[2]})`;
+        ctx.fillRect(p.sx - p.s / 2, p.sy - p.s / 2, p.s, p.s);
       }
 
       requestAnimationFrame(animate);
     }
 
-    img.onload = () => {
-      resize();
-      animate();
-    };
+    init();
+    animate();
   </script>
 </body>
 </html>
